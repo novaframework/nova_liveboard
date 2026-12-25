@@ -12,10 +12,12 @@ dashboard's pages work either way; only the Requests feed needs the plugin.
 
 -export([start/2, stop/1]).
 
+-doc false.
 start(_StartType, _StartArgs) ->
     {ok, Sup} = nova_liveboard_sup:start_link(),
     ok = nova_liveboard_sse:register(),
     {ok, Sup}.
 
+-doc false.
 stop(_State) ->
     ok.

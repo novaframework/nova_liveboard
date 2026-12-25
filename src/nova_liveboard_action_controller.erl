@@ -13,14 +13,20 @@ own notifications to their Requests stream.
 
 -define(ARM_COUNT, 10).
 
+-doc "Arm deep tracing for the next 10 requests and return the updated toolbar.".
+-spec trace_start(map()) -> {status, 200, map(), binary()}.
 trace_start(_Req) ->
     nova_liveboard_tracer:start_trace(?ARM_COUNT),
     oneshot([toolbar_patch()]).
 
+-doc "Disarm deep tracing and return the updated toolbar.".
+-spec trace_stop(map()) -> {status, 200, map(), binary()}.
 trace_stop(_Req) ->
     nova_liveboard_tracer:stop_trace(),
     oneshot([toolbar_patch()]).
 
+-doc "Empty the stored request list and return patches for the toolbar and the cleared feed.".
+-spec clear(map()) -> {status, 200, map(), binary()}.
 clear(_Req) ->
     nova_liveboard_tracer:clear(),
     oneshot([toolbar_patch(), feed_cleared_patch()]).

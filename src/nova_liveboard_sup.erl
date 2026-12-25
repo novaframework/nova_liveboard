@@ -4,10 +4,12 @@
 
 -export([start_link/0, init/1]).
 
+-doc false.
 -spec start_link() -> {ok, pid()}.
 start_link() ->
     supervisor:start_link({local, ?MODULE}, ?MODULE, []).
 
+-doc false.
 init([]) ->
     Children = [
         #{

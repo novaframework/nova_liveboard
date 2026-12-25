@@ -1,4 +1,12 @@
 -module(nova_liveboard_data).
+-moduledoc """
+Collects the VM, process, supervision and Kura data the liveboard renders,
+plus small formatting helpers.
+
+Results are plain maps with binaries for names and pids, ready for HTML
+rendering. The Kura functions detect Kura at runtime; Kura is not a
+dependency.
+""".
 
 -export([
     system_info/0,
@@ -38,6 +46,12 @@
     ]}
 ).
 
+-doc """
+Snapshot of the node: OTP and ERTS versions, architecture, process, port
+and atom counts and limits, run queue, ETS table count, schedulers, uptime
+in milliseconds and memory. `total_memory` and `allocated_memory` both hold
+`erlang:memory(total)`; `memory` breaks memory down by type.
+""".
 -spec system_info() -> map().
 system_info() ->
     {Total, Allocated, _Worst} = memsup_or_vm_memory(),
@@ -76,6 +90,11 @@ memory_info() ->
         ets => proplists:get_value(ets, Mem)
     }.
 
+-doc """
+The `Limit` live processes with the highest `SortBy`, highest first. Each
+map has pid, name, memory, reductions, message queue length, current
+function, initial call and status.
+""".
 -spec top_processes(SortBy, Limit) -> [map()] when
     SortBy :: memory | reductions | message_queue_len,
     Limit :: pos_integer().
@@ -108,6 +127,10 @@ top_processes(SortBy, Limit) ->
     ),
     lists:sublist(Sorted, Limit).
 
+-doc """
+All ETS tables with id, name, size, memory in words and bytes, owner, type
+and protection. Tables that disappear while being read are skipped.
+""".
 -spec ets_tables() -> [map()].
 ets_tables() ->
     Tables = ets:all(),
@@ -138,6 +161,7 @@ ets_tables() ->
         Tables
     ).
 
+-doc "Running applications with name, description and version, sorted by name.".
 -spec running_applications() -> [map()].
 running_applications() ->
     Apps = application:which_applications(),
@@ -150,6 +174,7 @@ running_applications() ->
      || {Name, Desc, Vsn} <- lists:sort(Apps)
     ].
 
+-doc "Open ports with id, name, connected process and bytes in and out.".
 -spec port_info() -> [map()].
 port_info() ->
     Ports = erlang:ports(),
@@ -176,6 +201,11 @@ port_info() ->
         Ports
     ).
 
+-doc """
+Active time per scheduler from `erlang:statistics({scheduler_wall_time_all, I})`,
+as `#{id, active}`. Crashes if `scheduler_wall_time` is not enabled (as
+`collect_metrics/1` does).
+""".
 -spec scheduler_info() -> [map()].
 scheduler_info() ->
     Count = erlang:system_info(schedulers),
@@ -187,6 +217,14 @@ scheduler_info() ->
         lists:seq(1, Count)
     ).
 
+-doc """
+The supervision tree of `AppName`, as nested child maps (type, name, pid,
+status, memory, message queue length, current function, children).
+
+The top supervisor is the process registered as `<AppName>_sup`, else the
+first supervisor linked to the application master's starter process.
+Returns `{error, no_supervisor}` if neither is found.
+""".
 -spec supervision_tree(atom()) -> {ok, list()} | {error, term()}.
 supervision_tree(AppName) ->
     case find_top_supervisor(AppName) of
@@ -194,6 +232,15 @@ supervision_tree(AppName) ->
         Pid -> {ok, build_tree(Pid)}
     end.
 
+-doc """
+Sample memory, process count, run queue, IO and scheduler utilisation.
+
+Pass `undefined` to start (this also turns on the `scheduler_wall_time`
+system flag), then the previous result to append a sample. Each series is a
+queue of at most 60 points; IO values are deltas since the previous sample
+and `scheduler_util` holds per-scheduler percentages over the last
+interval.
+""".
 -spec collect_metrics(undefined | map()) -> map().
 collect_metrics(undefined) ->
     erlang:system_flag(scheduler_wall_time, true),
@@ -239,6 +286,11 @@ collect_metrics(
     S7 = Append(io_output, Out - PrevOut, S6),
     S7#{prev_io => {In, Out}, prev_sched => SchedWall, scheduler_util => SchedUtil}.
 
+-doc """
+SVG polyline points (`"x,y x,y ..."`) scaling `Values` to a `Width` by
+`Height` box, minimum at the bottom. A single value is drawn as a flat
+line across the middle; an empty list gives `<<>>`.
+""".
 -spec sparkline_points(list(), number(), number()) -> binary().
 sparkline_points([], _Width, _Height) ->
     ~"";
@@ -275,6 +327,7 @@ sparkline_points(Values, Width, Height) ->
 %% Kura
 %%----------------------------------------------------------------------
 
+-doc "Whether the `kura` application is loaded.".
 -spec kura_available() -> boolean().
 kura_available() ->
     case application:get_key(kura, vsn) of
@@ -282,6 +335,7 @@ kura_available() ->
         undefined -> false
     end.
 
+-doc "Loaded modules that declare `-behaviour(kura_repo)`; `[]` without Kura.".
 -spec kura_repos() -> [module()].
 kura_repos() ->
     case kura_available() of
@@ -295,6 +349,11 @@ kura_repos() ->
             ]
     end.
 
+-doc """
+Connection settings of a Kura repo from `kura_repo:config/1`: module,
+database, hostname, port, pool size and pool name, with defaults for
+missing keys.
+""".
 -spec kura_repo_info(module()) -> map().
 kura_repo_info(RepoMod) ->
     Config = kura_repo:config(RepoMod),
@@ -307,6 +366,13 @@ kura_repo_info(RepoMod) ->
         pool => maps:get(pool, Config, RepoMod)
     }.
 
+-doc """
+Status and connection counts of the pool registered as `PoolName`.
+
+Reads the state of a pgo pool process and its `pgo_connection_sup`. Returns
+status `<<"down">>` if nothing is registered under the name and
+`<<"unknown">>` if the state cannot be read or has another shape.
+""".
 -spec kura_pool_stats(atom()) -> map().
 kura_pool_stats(PoolName) ->
     try
@@ -322,6 +388,10 @@ kura_pool_stats(PoolName) ->
             #{status => ~"unknown", available => 0, checked_out => 0, queued => 0}
     end.
 
+-doc """
+Migrations of a Kura repo from `kura_migrator:status/1`, as maps of
+version, module and status binaries. Returns `[]` on any error.
+""".
 -spec kura_migration_status(module()) -> [map()].
 kura_migration_status(RepoMod) ->
     try
@@ -338,6 +408,11 @@ kura_migration_status(RepoMod) ->
         _:_ -> []
     end.
 
+-doc """
+Schemas in the application that owns `RepoMod`: every module with
+`-behaviour(kura_schema)`, with its table, fields, associations and
+indexes.
+""".
 -spec kura_schemas(module()) -> [map()].
 kura_schemas(RepoMod) ->
     case application:get_application(RepoMod) of
@@ -402,6 +477,7 @@ format_ets_id(Tab) when is_reference(Tab) ->
 format_ets_id(Tab) ->
     iolist_to_binary(io_lib:format("~p", [Tab])).
 
+-doc "Format a byte count with one decimal in B, KB, MB or GB (base 1024).".
 -spec format_bytes(non_neg_integer()) -> binary().
 format_bytes(Bytes) when Bytes >= 1073741824 ->
     iolist_to_binary(io_lib:format("~.1f GB", [Bytes / 1073741824]));
@@ -412,6 +488,7 @@ format_bytes(Bytes) when Bytes >= 1024 ->
 format_bytes(Bytes) ->
     iolist_to_binary(io_lib:format("~B B", [Bytes])).
 
+-doc "Format a count with one decimal and a K or M suffix from 1000 up.".
 -spec format_number(non_neg_integer()) -> binary().
 format_number(N) when N >= 1000000 ->
     iolist_to_binary(io_lib:format("~.1fM", [N / 1000000]));
@@ -420,6 +497,7 @@ format_number(N) when N >= 1000 ->
 format_number(N) ->
     integer_to_binary(N).
 
+-doc "Format milliseconds as `HH:MM:SS`, prefixed with `<days>d ` from one day up.".
 -spec format_uptime(non_neg_integer()) -> binary().
 format_uptime(Ms) ->
     Secs = Ms div 1000,
