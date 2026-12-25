@@ -16,7 +16,7 @@ permissions:
   pull-requests: write
 jobs:
   ci:
-    uses: Taure/erlang-ci/.github/workflows/ci.yml@v2.5.1
+    uses: Taure/erlang-ci/.github/workflows/ci.yml@v2.15.3
     with:
       otp-version: '29'
       enable-ex-doc: true
