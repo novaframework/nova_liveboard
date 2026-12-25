@@ -41,8 +41,7 @@ dependency.
         kura_migration_status/1,
         schema_info/1,
         format_ets_id/1,
-        scheduler_wall_time/0,
-        pool_stats_from_pid/2
+        scheduler_wall_time/0
     ]}
 ).
 
@@ -351,8 +350,8 @@ kura_repos() ->
 
 -doc """
 Connection settings of a Kura repo from `kura_repo:config/1`: module,
-database, hostname, port, pool size and pool name, with defaults for
-missing keys.
+database, hostname, port and pool size, with defaults for missing keys,
+and under `pool` the pool's state from `kura_pool_stats/1`.
 """.
 -spec kura_repo_info(module()) -> map().
 kura_repo_info(RepoMod) ->
@@ -363,29 +362,32 @@ kura_repo_info(RepoMod) ->
         hostname => maps:get(hostname, Config, ~"localhost"),
         port => maps:get(port, Config, 5432),
         pool_size => maps:get(pool_size, Config, 10),
-        pool => maps:get(pool, Config, RepoMod)
+        pool => kura_pool_stats(RepoMod)
     }.
 
 -doc """
-Status and connection counts of the pool registered as `PoolName`.
+Status and connection counts of a Kura repo's pool, from
+`kura_repo:pool_stats/1`: `available` (idle), `checked_out` (in use),
+`queued` (waiting) and `size`.
 
-Reads the state of a pgo pool process and its `pgo_connection_sup`. Returns
-status `<<"down">>` if nothing is registered under the name and
-`<<"unknown">>` if the state cannot be read or has another shape.
+`status` is `<<"busy">>` while callers wait for a connection, else
+`<<"ready">>`. It is `<<"down">>` when the pool is not running, and
+`<<"unknown">>` when the Kura in use has no `kura_repo:pool_stats/1`, its
+backend does not report pool statistics, the pool does not answer, the
+repo cannot use the pool, or the call fails.
 """.
--spec kura_pool_stats(atom()) -> map().
-kura_pool_stats(PoolName) ->
-    try
-        PoolPid = whereis(PoolName),
-        case PoolPid of
-            undefined ->
-                #{status => ~"down", available => 0, checked_out => 0, queued => 0};
-            _ ->
-                pool_stats_from_pid(PoolPid, PoolName)
-        end
-    catch
-        _:_ ->
-            #{status => ~"unknown", available => 0, checked_out => 0, queued => 0}
+-spec kura_pool_stats(module()) -> map().
+kura_pool_stats(RepoMod) ->
+    _ = code:ensure_loaded(kura_repo),
+    case erlang:function_exported(kura_repo, pool_stats, 1) of
+        true ->
+            try erlang:apply(kura_repo, pool_stats, [RepoMod]) of
+                Result -> pool_state(Result)
+            catch
+                _:_ -> pool_state(unknown)
+            end;
+        false ->
+            pool_state(unknown)
     end.
 
 -doc """
@@ -767,63 +769,14 @@ format_kura_type({embed, Kind, Mod}) ->
 format_kura_type(Other) ->
     iolist_to_binary(io_lib:format("~p", [Other])).
 
-pool_stats_from_pid(PoolPid, PoolName) ->
-    try sys:get_state(PoolPid) of
-        {State, Tid, Codel} when is_atom(State), is_reference(Tid), is_map(Codel) ->
-            QueueSize = ets:info(Tid, size),
-            PoolSize = pool_size_from_sup(PoolName),
-            case State of
-                ready ->
-                    #{
-                        status => ~"ready",
-                        available => QueueSize,
-                        checked_out => max(0, PoolSize - QueueSize),
-                        queued => 0,
-                        delay => maps:get(delay, Codel, 0)
-                    };
-                busy ->
-                    #{
-                        status => ~"busy",
-                        available => 0,
-                        checked_out => PoolSize,
-                        queued => QueueSize,
-                        delay => maps:get(delay, Codel, 0)
-                    }
-            end;
-        _ ->
-            #{status => ~"unknown", available => 0, checked_out => 0, queued => 0}
-    catch
-        _:_ ->
-            #{status => ~"unknown", available => 0, checked_out => 0, queued => 0}
-    end.
-
-pool_size_from_sup(PoolName) ->
-    try
-        SupName = list_to_existing_atom(atom_to_list(PoolName) ++ "_sup"),
-        case whereis(SupName) of
-            undefined ->
-                0;
-            SupPid ->
-                ConnSup = find_connection_sup(SupPid),
-                case ConnSup of
-                    undefined ->
-                        0;
-                    Pid ->
-                        Counts = supervisor:count_children(Pid),
-                        proplists:get_value(active, Counts, 0)
-                end
-        end
-    catch
-        _:_ -> 0
-    end.
-
-find_connection_sup(SupPid) ->
-    try supervisor:which_children(SupPid) of
-        Children ->
-            case [Pid || {pgo_connection_sup, Pid, _, _} <- Children, is_pid(Pid)] of
-                [Pid | _] -> Pid;
-                [] -> undefined
-            end
-    catch
-        _:_ -> undefined
-    end.
+pool_state({ok, #{size := Size, idle := Idle, in_use := InUse, waiting := Waiting}}) ->
+    Status =
+        case Waiting of
+            0 -> ~"ready";
+            _ -> ~"busy"
+        end,
+    #{status => Status, size => Size, available => Idle, checked_out => InUse, queued => Waiting};
+pool_state({error, no_pool}) ->
+    #{status => ~"down", size => 0, available => 0, checked_out => 0, queued => 0};
+pool_state(_) ->
+    #{status => ~"unknown", size => 0, available => 0, checked_out => 0, queued => 0}.
