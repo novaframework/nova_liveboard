@@ -373,7 +373,8 @@ Status and connection counts of a Kura repo's pool, from
 `status` is `<<"busy">>` while callers wait for a connection, else
 `<<"ready">>`. It is `<<"down">>` when the pool is not running, and
 `<<"unknown">>` when the Kura in use has no `kura_repo:pool_stats/1`, its
-backend does not report pool statistics, or the call fails.
+backend does not report pool statistics, the pool does not answer, the
+repo cannot use the pool, or the call fails.
 """.
 -spec kura_pool_stats(module()) -> map().
 kura_pool_stats(RepoMod) ->
@@ -775,9 +776,7 @@ pool_state({ok, #{size := Size, idle := Idle, in_use := InUse, waiting := Waitin
             _ -> ~"busy"
         end,
     #{status => Status, size => Size, available => Idle, checked_out => InUse, queued => Waiting};
-pool_state({error, not_supported}) ->
-    pool_state(unknown);
-pool_state({error, _}) ->
+pool_state({error, no_pool}) ->
     #{status => ~"down", size => 0, available => 0, checked_out => 0, queued => 0};
 pool_state(_) ->
     #{status => ~"unknown", size => 0, available => 0, checked_out => 0, queued => 0}.

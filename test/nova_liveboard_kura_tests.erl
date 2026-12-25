@@ -7,6 +7,8 @@ pool_test_() ->
         ?_test(busy()),
         ?_test(state({error, not_supported}, ~"unknown")),
         ?_test(state({error, no_pool}, ~"down")),
+        ?_test(state({error, timeout}, ~"unknown")),
+        ?_test(state({error, {pool_owned_by, other_repo}}, ~"unknown")),
         ?_test(state(crash, ~"unknown")),
         ?_test(page())
     ]}.
