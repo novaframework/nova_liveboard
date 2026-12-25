@@ -1,12 +1,23 @@
 -module(nova_liveboard_router).
 -behaviour(nova_router).
 
+-moduledoc """
+Nova router for the liveboard.
+
+All pages, the per-region SSE streams, the request-trace actions, a
+heartbeat and the static assets are mounted under `nova_liveboard:prefix/0`
+on Nova's own listener, with `security => false`.
+""".
+
 -export([routes/1]).
 
-%% All pages, the per-region SSE streams, the request-trace actions and the
-%% static assets run on Nova's own listener under the configured prefix. The
-%% /sse/:page route returns {stream, ...}, held open by nova_liveboard_sse
-%% (see that module + novaframework/nova#387).
+-doc """
+Return the liveboard's single route group: the page controllers, the
+`/sse/:page` streams, the `POST` trace actions under `/requests`, `/heartbeat`
+and `/assets/[...]` served from `priv/static/assets`. The environment is
+ignored.
+""".
+-spec routes(term()) -> [map()].
 routes(_Env) ->
     [
         #{

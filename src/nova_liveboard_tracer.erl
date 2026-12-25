@@ -59,6 +59,7 @@ plugin registered.
 %% api
 %% ---------------------------------------------------------------------------
 
+-doc false.
 -spec start_link() -> {ok, pid()}.
 start_link() ->
     gen_server:start_link({local, ?SERVER}, ?MODULE, [], []).
@@ -79,12 +80,15 @@ maybe_arm(ReqId, RootPid) ->
 finalize(ReqId, Summary) ->
     gen_server:cast(?SERVER, {finalize, ReqId, Summary}).
 
+-doc "Return the stored requests, newest first.".
 -spec recent() -> [map()].
 recent() -> gen_server:call(?SERVER, recent).
 
+-doc "Return the stored request with id `ReqId`, or `undefined`.".
 -spec get(binary()) -> map() | undefined.
 get(ReqId) -> gen_server:call(?SERVER, {get, ReqId}).
 
+-doc "Drop all stored requests and notify subscribers. Asynchronous.".
 -spec clear() -> ok.
 clear() -> gen_server:cast(?SERVER, clear).
 
@@ -92,12 +96,15 @@ clear() -> gen_server:cast(?SERVER, clear).
 -spec subscribe() -> ok.
 subscribe() -> gen_server:call(?SERVER, {subscribe, self()}).
 
+-doc "Arm deep tracing for the next `N` requests and notify subscribers. Asynchronous.".
 -spec start_trace(pos_integer()) -> ok.
 start_trace(N) -> gen_server:cast(?SERVER, {start_trace, N}).
 
+-doc "Disarm deep tracing and notify subscribers. Asynchronous.".
 -spec stop_trace() -> ok.
 stop_trace() -> gen_server:cast(?SERVER, stop_trace).
 
+-doc "Return `#{armed => boolean(), remaining => non_neg_integer()}`.".
 -spec trace_state() -> map().
 trace_state() -> gen_server:call(?SERVER, trace_state).
 
@@ -109,9 +116,11 @@ active() -> gen_server:call(?SERVER, active).
 %% gen_server
 %% ---------------------------------------------------------------------------
 
+-doc false.
 init([]) ->
     {ok, #state{cap = nova_liveboard:request_buffer()}}.
 
+-doc false.
 handle_call({maybe_arm, ReqId, RootPid}, _From, #state{armed = N} = S) when N > 0 ->
     Acc = #{nodes => [], depths => #{RootPid => 0}},
     S1 = S#state{
@@ -142,6 +151,7 @@ handle_call(active, _From, S) ->
 handle_call(_Req, _From, S) ->
     {reply, ok, S}.
 
+-doc false.
 handle_cast({finalize, ReqId, Summary}, S) ->
     {Tree, S1} = take_trace(ReqId, S),
     Record = Summary#{spawned => length(Tree), spawned_tree => Tree},
@@ -159,6 +169,7 @@ handle_cast(stop_trace, S) ->
 handle_cast(_Msg, S) ->
     {noreply, S}.
 
+-doc false.
 handle_info({trace, Parent, spawn, Child, MFA}, S) ->
     {noreply, record_spawn(Parent, Child, MFA, S)};
 handle_info({'DOWN', Ref, process, _Pid, _Reason}, S) ->

@@ -28,16 +28,37 @@ return-handlers with 3 args, while its `{Mod, Fun}` form wraps to arity 4.
 -define(PAGE, ~"#page").
 -define(VITALS, ~"#vitals").
 
+-doc """
+Register `handle_stream/3` with Nova as the handler for `{stream, ...}`
+controller returns. Called from the application start.
+""".
 -spec register() -> ok | {error, atom()}.
 register() ->
     nova_handlers:register_handler(stream, fun ?MODULE:handle_stream/3).
 
-%% Nova controller: GET <prefix>/sse/:page
+-doc """
+Controller for `GET <prefix>/sse/:page`.
+
+Returns `{stream, 200, Headers, {Page, Qs}}` with the SSE headers, the
+`page` binding (default `<<"overview">>`) and the parsed query string. The
+connection itself is served by `handle_stream/3`.
+""".
+-spec stream(map()) -> {stream, 200, map(), {binary(), [{binary(), binary() | true}]}}.
 stream(Req) ->
     Page = maps:get(~"page", maps:get(bindings, Req, #{}), ~"overview"),
     Qs = cowboy_req:parse_qs(Req),
     {stream, 200, headers(), {Page, Qs}}.
 
+-doc """
+Return handler for `{stream, Code, Headers, Source}`.
+
+Starts a streamed reply and keeps pushing Datastar patches for the page in
+`Source` until the client goes away. Polled streams return `ok` once a write
+fails; the requests stream ends when the request process crashes on the
+failed write.
+""".
+-spec handle_stream({stream, cowboy:http_status(), map(), {binary(), list()}}, term(), map()) ->
+    ok.
 handle_stream({stream, Code, Headers, Source}, _Callback, Req0) ->
     Req = cowboy_req:stream_reply(Code, Headers, Req0),
     serve(Source, Req).

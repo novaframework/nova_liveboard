@@ -29,10 +29,19 @@ streams never return, and would otherwise never finalise).
 
 -define(MARK, '$nova_liveboard_trace').
 
+-doc "Plugin initialisation; keeps no state.".
 -spec init() -> {ok, undefined}.
 init() ->
     {ok, undefined}.
 
+-doc """
+Stamp the request for `post_request/4` and, if deep trace is armed, turn on
+spawn tracing of the request process.
+
+Does nothing when `nova_liveboard_tracer` is not running or the path starts
+with the liveboard prefix. Always returns `{ok, Req, State}`.
+""".
+-spec pre_request(map(), map(), map(), term()) -> {ok, map(), term()}.
 pre_request(Req, Env, _Opts, State) ->
     case skip(Req) of
         true ->
@@ -52,6 +61,13 @@ pre_request(Req, Env, _Opts, State) ->
             {ok, Req#{?MARK => Mark}, State}
     end.
 
+-doc """
+Turn tracing off again and send the request summary (method, path, handler,
+status, duration, reductions, current process memory) to
+`nova_liveboard_tracer:finalize/2`. Requests not stamped by
+`pre_request/4` are passed through. Always returns `{ok, Req, State}`.
+""".
+-spec post_request(map(), map(), map(), term()) -> {ok, map(), term()}.
 post_request(Req, _Env, _Opts, State) ->
     case maps:get(?MARK, Req, undefined) of
         undefined ->
@@ -61,6 +77,16 @@ post_request(Req, _Env, _Opts, State) ->
             {ok, Req, State}
     end.
 
+-doc "Return the plugin's title, version, description and (empty) options.".
+-spec plugin_info() ->
+    #{
+        title := binary(),
+        version := binary(),
+        url := binary(),
+        authors := [binary()],
+        description := binary(),
+        options := []
+    }.
 plugin_info() ->
     #{
         title => ~"Nova Liveboard request tracer",
