@@ -14,9 +14,9 @@ All settings live under the `nova_liveboard` application env:
 -doc "The mount path, always as a binary with a leading slash.".
 -spec prefix() -> binary().
 prefix() ->
-    case application:get_env(nova_liveboard, prefix, ~"/liveboard") of
-        P when is_binary(P) -> P;
-        P when is_list(P) -> list_to_binary(P)
+    case iolist_to_binary(application:get_env(nova_liveboard, prefix, ~"/liveboard")) of
+        <<"/", _/binary>> = P -> P;
+        P -> <<"/", P/binary>>
     end.
 
 -doc "Repaint interval for the polled (non-request) streams, in milliseconds.".

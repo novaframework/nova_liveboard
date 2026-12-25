@@ -622,7 +622,7 @@ request_detail_html(R) ->
             kv(~"status", status_bin(Status)),
             kv(~"duration", fmt_us(Dur)),
             kv(~"reductions", nova_liveboard_data:format_number(Reds)),
-            kv(~"peak memory", nova_liveboard_data:format_bytes(Mem)),
+            kv(~"memory at end", nova_liveboard_data:format_bytes(Mem)),
             kv(~"handler", html_escape(Handler))
         ]),
         panel(
