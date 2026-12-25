@@ -108,7 +108,9 @@ request_detail_renders_spawn_tree_test() ->
     Out = bin(nova_liveboard_html:request_detail_html(R)),
     ?assert(contains(Out, ~"worker:run/0")),
     ?assert(contains(Out, ~"spawned processes (1)")),
-    ?assert(contains(Out, ~"1.5 ms")).
+    ?assert(contains(Out, ~"1.5 ms")),
+    ?assert(contains(Out, ~"memory at end")),
+    ?assertNot(contains(Out, ~"peak")).
 
 request_detail_missing_test() ->
     ?assert(contains(nova_liveboard_html:request_detail_html(undefined), ~"not found")).
