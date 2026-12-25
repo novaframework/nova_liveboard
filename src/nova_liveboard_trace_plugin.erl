@@ -38,8 +38,8 @@ init() ->
 Stamp the request for `post_request/4` and, if deep trace is armed, turn on
 spawn tracing of the request process.
 
-Does nothing when `nova_liveboard_tracer` is not running or the path starts
-with the liveboard prefix. Always returns `{ok, Req, State}`.
+Does nothing when `nova_liveboard_tracer` is not running or the path is
+the liveboard prefix or below it. Always returns `{ok, Req, State}`.
 """.
 -spec pre_request(map(), map(), map(), term()) -> {ok, map(), term()}.
 pre_request(Req, Env, _Opts, State) ->
@@ -148,8 +148,10 @@ skip(Req) ->
 
 own_path(Path) ->
     Prefix = nova_liveboard:prefix(),
-    case binary:match(Path, Prefix) of
-        {0, _} -> true;
+    Size = byte_size(Prefix),
+    case Path of
+        Prefix -> true;
+        <<Prefix:Size/binary, "/", _/binary>> -> true;
         _ -> false
     end.
 

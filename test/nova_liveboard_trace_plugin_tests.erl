@@ -6,7 +6,9 @@ plugin_test_() ->
         fun captures_request_summary/1,
         fun resolves_handler_from_fun/1,
         fun resolves_handler_from_tuple/1,
-        fun skips_own_paths/1
+        fun skips_own_paths/1,
+        fun skips_prefix_root/1,
+        fun traces_lookalike_paths/1
     ]}.
 
 setup() ->
@@ -60,6 +62,24 @@ skips_own_paths(_) ->
         {ok, _, undefined} = nova_liveboard_trace_plugin:post_request(Req1, #{}, #{}, undefined),
         ?assertEqual([], nova_liveboard_tracer:recent())
     end).
+
+skips_prefix_root(_) ->
+    ?_test(begin
+        Req0 = #{method => ~"GET", path => ~"/liveboard", qs => ~""},
+        ?assertEqual({ok, Req0, undefined}, pre(Req0))
+    end).
+
+traces_lookalike_paths(_) ->
+    ?_test(begin
+        Req0 = #{method => ~"GET", path => ~"/liveboardx/api", qs => ~""},
+        {ok, Req1, undefined} = pre(Req0),
+        ?assertNotEqual(Req0, Req1)
+    end).
+
+pre(Req) ->
+    nova_liveboard_trace_plugin:pre_request(
+        Req, #{callback => fun lists:reverse/1}, #{}, undefined
+    ).
 
 init_test() ->
     ?assertEqual(undefined, nova_liveboard_trace_plugin:init()).
