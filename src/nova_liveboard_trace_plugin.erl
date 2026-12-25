@@ -15,8 +15,8 @@ handled by the node:
 `pre_request/4` stamps the request with an id, start time, reductions baseline
 and the resolved handler MFA (from `Env#{callback}`), and - when deep trace is
 armed - turns on scoped process tracing of the handling process.
-`post_request/4` computes duration / reductions / peak memory / status and
-hands the summary to `nova_liveboard_tracer`. The whole chain runs in one
+`post_request/4` computes duration, reductions and status, reads the
+process's memory at that point (not a peak), and hands the summary to `nova_liveboard_tracer`. The whole chain runs in one
 process, so the marker stashed in `Req` survives from pre to post.
 
 The dashboard's own routes are skipped so it never traces itself (its SSE
