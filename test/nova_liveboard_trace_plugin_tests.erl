@@ -61,6 +61,9 @@ skips_own_paths(_) ->
         ?assertEqual([], nova_liveboard_tracer:recent())
     end).
 
+init_test() ->
+    ?assertEqual(undefined, nova_liveboard_trace_plugin:init()).
+
 record(Env) ->
     Req0 = #{method => ~"GET", path => ~"/x", qs => ~""},
     {ok, Req1, _} = nova_liveboard_trace_plugin:pre_request(Req0, Env, #{}, undefined),

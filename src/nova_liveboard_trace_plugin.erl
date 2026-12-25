@@ -29,10 +29,10 @@ streams never return, and would otherwise never finalise).
 
 -define(MARK, '$nova_liveboard_trace').
 
--doc "Plugin initialisation; keeps no state.".
--spec init() -> {ok, undefined}.
+-doc "Plugin initialisation; keeps no state and returns `undefined`.".
+-spec init() -> undefined.
 init() ->
-    {ok, undefined}.
+    undefined.
 
 -doc """
 Stamp the request for `post_request/4` and, if deep trace is armed, turn on
